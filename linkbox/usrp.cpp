@@ -4,6 +4,7 @@
 #include "main.h"
 #include "hostfile.h"
 
+#include <algorithm>
 #include <cassert>
 #include <cstdio>
 #include <cstring>
@@ -58,17 +59,24 @@ struct CUSRPAudio
         return 0;
     }
 
+    // Returns the number of bytes accepted, which is less than BytesSize
+    // if the ring does not have room for all of it.
     int Write(const short* FrameData, size_t BytesSize)
     {
-        const int FRAMES_SIZE = BytesSize / sizeof(short);
-        if( AudioFrames < USRP_VOICE_BUFFER_FRAME_SIZE * sizeof(short) )
+        const int Space = USRP_VOICE_BUFFER_FRAME_SIZE - AudioFrames;
+        const int FRAMES_SIZE = std::min(static_cast<int>(BytesSize / sizeof(short)), Space);
+        if( FRAMES_SIZE <= 0 )
         {
-            memcpy(&AudioBuffer[AudioBufferWriteOff], FrameData, BytesSize);
-            AudioBufferWriteOff = (AudioBufferWriteOff + FRAMES_SIZE) % USRP_VOICE_BUFFER_FRAME_SIZE;
-            AudioFrames += BytesSize / sizeof(short);
-            return BytesSize;
+            return 0;
         }
-        return 0;
+
+        // Copy in two parts if the data wraps past the end of the ring.
+        const int First = std::min(FRAMES_SIZE, USRP_VOICE_BUFFER_FRAME_SIZE - AudioBufferWriteOff);
+        memcpy(&AudioBuffer[AudioBufferWriteOff], FrameData, First * sizeof(short));
+        memcpy(AudioBuffer, FrameData + First, (FRAMES_SIZE - First) * sizeof(short));
+        AudioBufferWriteOff = (AudioBufferWriteOff + FRAMES_SIZE) % USRP_VOICE_BUFFER_FRAME_SIZE;
+        AudioFrames += FRAMES_SIZE;
+        return FRAMES_SIZE * sizeof(short);
     }
 };
  
@@ -296,8 +304,7 @@ int CUSRP::Write(const short *FrameData, int SizeBytes)
 
     if( OutAudio->IsKeyed )
     {
-        int BytesSent = 0;
-        OutAudio->Write(FrameData, SizeBytes);
+        const int BytesConsumed = OutAudio->Write(FrameData, SizeBytes);
         while( OutAudio->AudioFrames >= USRP_VOICE_FRAME_SIZE )
         {
             *UsrpHeader = CreateUSRPVoiceHeader( OutAudio->IsKeyed, 0, OutAudio->SequenceNum++ );
@@ -308,10 +315,8 @@ int CUSRP::Write(const short *FrameData, int SizeBytes)
             ::sendto(OutSock,
                 OutSendData, sizeof(USRPHeader) + USRP_VOICE_FRAME_SIZE * 2,
                 0, &OutAddr.s, sizeof(USRPIPAdrUnion));
-
-            BytesSent += USRP_VOICE_FRAME_SIZE * 2;
         }
-        return BytesSent;
+        return BytesConsumed;
     }
     return SizeBytes;
 }

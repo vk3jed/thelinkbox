@@ -855,7 +855,7 @@ int CPort::WriteAudioOut(ClientInfo *p)
    int wrote;
    char *pWriteData;
    int Ret = FALSE;
-   audio_buf_info BufInfo;
+   audio_buf_info BufInfo = {};    // stays zeroed for USRP
    int SamplesNeeded;
    int MasterSamples = 0;
    int SlaveSamples = 0;
@@ -1021,7 +1021,9 @@ int CPort::WriteAudioOut(ClientInfo *p)
          WriteSize = SamplesAvailable * 2 * sizeof(int16);
       }
 
-      if(MinAudioWrite != 0 && BufInfo.fragments == BufInfo.fragstotal) {
+      // USRP does its own framing, so it doesn't need this staging buffer
+      if(!IsUSRPDevice && MinAudioWrite != 0 &&
+         BufInfo.fragments == BufInfo.fragstotal) {
       // writing to an empty driver, make sure we're writing enough audio
       // to keep from underrunning
          int BufSizeNeeded = max(MinAudioWrite,WriteSize+WriteBufferLen);
