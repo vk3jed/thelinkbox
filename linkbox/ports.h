@@ -272,6 +272,8 @@ public:
    char *CWId;
    char *VoiceID;
    char *AudioDevice;
+   char *USRPCallsign;
+   int USRPDmrID;
    char *AudioDongleSN;
    char *AudioDongleAdr;
    char *Ax25BeaconText;

@@ -693,6 +693,8 @@ struct config_entry ConfigVars[] = {
    { "MuteDTMF", "%d", CLASS_VAR(MuteDTMF,0)},
    { "DTMFCommandTimeout", "%d", CLASS_VAR(DTMFCommandTimeout,0)},
    { "AudioDevice", "%s", CLASS_VAR(AudioDevice,CON_FLG_REQUIRED)},
+   { "USRPCallsign", "%s", CLASS_VAR(USRPCallsign,0)},
+   { "USRPDmrID", "%d", CLASS_VAR(USRPDmrID,0)},
    { "Monitor", "%d", CLASS_VAR(bMonitor,0)},
    { "COS_KeyCode", "%d", CLASS_VAR(COS_KeyCode,0)},
    { "AudioDongleSN", "%s", CLASS_VAR(AudioDongleSN,0)},

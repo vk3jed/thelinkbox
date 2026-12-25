@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cassert>
+#include <cctype>
 #include <cstdio>
 #include <cstring>
 #include <errno.h>
@@ -17,6 +18,8 @@
 #include <cmath>
 
 #include <mutex>
+
+extern char *ConferenceCall;
 
 struct CUSRPData
 {
@@ -116,6 +119,35 @@ static USRPHeader USRPHeaderToHostByteOrder(USRPHeader Header)
 
 
 
+// Turn a ConferenceCall such as "*CONFID*" or "n0call-l" into a plain,
+// upper case callsign.
+static void CallsignFromConferenceCall(const char *Call, char *Out, size_t OutSize)
+{
+    size_t Len = strlen(Call);
+    while( Len > 0 && *Call == '*' )
+    {
+        Call++;
+        Len--;
+    }
+    while( Len > 0 && Call[Len - 1] == '*' )
+    {
+        Len--;
+    }
+    if( Len >= 2 && Call[Len - 2] == '-' &&
+        (toupper(Call[Len - 1]) == 'L' || toupper(Call[Len - 1]) == 'R') )
+    {
+        Len -= 2;
+    }
+
+    Len = std::min(Len, OutSize - 1);
+    for( size_t i = 0; i < Len; i++ )
+    {
+        Out[i] = toupper(Call[i]);
+    }
+    Out[Len] = '\0';
+}
+
+
 CUSRP::CUSRP()
 {
     InData = new CUSRPData;
@@ -130,7 +162,8 @@ CUSRP::~CUSRP()
 }
 
 
-int CUSRP::Init(const char *NodeName, char *AudioDevice, ClientInfo *pAudioC)
+int CUSRP::Init(const char *NodeName, char *AudioDevice, ClientInfo *pAudioC,
+                const char *UserCallsign, int UserDmrID)
 {
     int Ret = 0;
 
@@ -139,6 +172,17 @@ int CUSRP::Init(const char *NodeName, char *AudioDevice, ClientInfo *pAudioC)
     PortOut = 0;
 
     AudioC = pAudioC;
+
+    DmrID = UserDmrID;
+    if( UserCallsign != NULL && *UserCallsign != '\0' )
+    {
+        // Longer callsigns are truncated to fit.
+        snprintf(Callsign, sizeof(Callsign), "%.15s", UserCallsign);
+    }
+    else
+    {
+        CallsignFromConferenceCall(ConferenceCall, Callsign, sizeof(Callsign));
+    }
 
     // hack better parsing
     char *PortBegin = strstr(AudioDevice, ":");
@@ -232,10 +276,11 @@ void CUSRP::KeyTx(int bKey)
             UsrpHeader->Mpxid = 0;
             UsrpHeader->Reserved = 0;
 
+            *UsrpMetaData = {};
             UsrpMetaData->TLVTag = USRP_TLV_TAG_SET_INFO;
-            UsrpMetaData->TLVLength = 13 + strlen("VK2GPU");
-            strcpy( UsrpMetaData->Callsign, "VK2GPU");
-            UsrpMetaData->DmrID = htonl(5052317) >> 8;
+            UsrpMetaData->TLVLength = 13 + strlen(Callsign);
+            strcpy( UsrpMetaData->Callsign, Callsign);
+            UsrpMetaData->DmrID = htonl(DmrID) >> 8;
             UsrpMetaData->RepeaterID = 0;
             UsrpMetaData->Talkgroup = 0;
             UsrpMetaData->Timeslot = 0;
@@ -244,7 +289,7 @@ void CUSRP::KeyTx(int bKey)
             *UsrpHeader = USRPHeaderToNetworkByteOrder( *UsrpHeader );
 
             ::sendto(InSock, 
-                OutSendData, sizeof(USRPHeader) + UsrpMetaData->TLVLength,
+                OutSendData, sizeof(USRPHeader) + 2 + UsrpMetaData->TLVLength,  // 2: tag, length
                 0, &OutAddr.s, sizeof(USRPIPAdrUnion));
         }
         else

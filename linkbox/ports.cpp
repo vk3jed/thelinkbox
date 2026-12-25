@@ -428,6 +428,8 @@ CPort::CPort()
    CWId = NULL;
    VoiceID = NULL;
    AudioDevice = NULL;
+   USRPCallsign = NULL;
+   USRPDmrID = 0;
    AudioDongleSN = NULL;
 
 #ifdef USRP_SUPPORT
@@ -2304,7 +2306,8 @@ int CPort::AudioInit()
       if(IsUSRPDevice)
       {
          Usrp = new CUSRP;
-         Ret = Usrp->Init(NodeName, AudioDevice, pAudioC);
+         Ret = Usrp->Init(NodeName, AudioDevice, pAudioC,
+                          USRPCallsign, USRPDmrID);
          if(Ret != 0) {
             LOG_ERROR(("%s#%d: failed to initialize USRP \"%s\"\n",__FUNCTION__,__LINE__,AudioDevice));
          }

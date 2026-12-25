@@ -74,7 +74,8 @@ public:
     CUSRP();
     ~CUSRP();
 
-    int Init(const char *NodeName, char *AudioDevice, ClientInfo *pAudioC);
+    int Init(const char *NodeName, char *AudioDevice, ClientInfo *pAudioC,
+             const char *UserCallsign, int UserDmrID);
     bool PollCOS();
     void KeyTx(int bKey);
 
@@ -93,6 +94,9 @@ private:
     int PortOut = 0;
 
     ClientInfo *AudioC = NULL;
+
+    char Callsign[16] = {};     // sent in the SET_INFO metadata
+    uint32_t DmrID = 0;
 
     int InSock;
     USRPIPAdrUnion InAddr;
