@@ -183,15 +183,9 @@ int CUSRP::Init(const char *NodeName, char *AudioDevice, ClientInfo *pAudioC)
         return ERR_USRP_FAIL;
     }
 
-    // Out
+    // Out. Sent from InSock so the source port is our listening port.
     struct hostent *OutHost;
     OutHost = GetHostByName(AddressBuf);
-
-    if ((OutSock = socket(AF_INET, SOCK_DGRAM, 0)) == -1)
-    {
-        perror("socket");
-        return ERR_USRP_FAIL;
-    }
 
     OutAddr.i.sin_family = AF_INET;
     OutAddr.i.sin_port = htons(PortOut);
@@ -249,7 +243,7 @@ void CUSRP::KeyTx(int bKey)
 
             *UsrpHeader = USRPHeaderToNetworkByteOrder( *UsrpHeader );
 
-            ::sendto(OutSock, 
+            ::sendto(InSock, 
                 OutSendData, sizeof(USRPHeader) + UsrpMetaData->TLVLength,
                 0, &OutAddr.s, sizeof(USRPIPAdrUnion));
         }
@@ -269,7 +263,7 @@ void CUSRP::KeyTx(int bKey)
 
             *UsrpHeader = USRPHeaderToNetworkByteOrder( *UsrpHeader );
 
-            ::sendto(OutSock, 
+            ::sendto(InSock, 
                 OutSendData, sizeof(USRPHeader),
                 0, &OutAddr.s, sizeof(USRPIPAdrUnion));
         }
@@ -312,7 +306,7 @@ int CUSRP::Write(const short *FrameData, int SizeBytes)
             
             OutAudio->Read(reinterpret_cast<short*>(UsrpHeader + 1), USRP_VOICE_FRAME_SIZE * 2);
 
-            ::sendto(OutSock,
+            ::sendto(InSock,
                 OutSendData, sizeof(USRPHeader) + USRP_VOICE_FRAME_SIZE * 2,
                 0, &OutAddr.s, sizeof(USRPIPAdrUnion));
         }

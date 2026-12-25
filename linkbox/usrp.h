@@ -98,7 +98,6 @@ private:
     USRPIPAdrUnion InAddr;
     socklen_t InAddrLen;
 
-    int OutSock;
     USRPIPAdrUnion OutAddr;
     socklen_t OutAddrLen;
 
